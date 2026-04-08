@@ -1,0 +1,8 @@
+streamlit
+langchain
+langchain-google-genai
+tavily-python
+pandas
+matplotlib
+reportlab
+python-dotenv
