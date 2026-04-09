@@ -99,7 +99,11 @@ if page == "Dashboard":
                 if isinstance(msg, HumanMessage):
                     st.chat_message("user").write(msg.content)
                 else:
-                    st.chat_message("assistant").write(msg.content)
+                    content = msg.content
+                    if isinstance(content, list):
+                        text_parts = [block.get("text", "") for block in content if isinstance(block, dict) and "text" in block]
+                        content = "\n".join(text_parts) if text_parts else str(content)
+                    st.chat_message("assistant").write(content)
                     
             # Follow-up interactive chat
             if prompt := st.chat_input("Ask a follow up question..."):
@@ -110,7 +114,14 @@ if page == "Dashboard":
                         "input": prompt,
                         "chat_history": st.session_state.chat_history
                     })
-                    bot_msg = AIMessage(content=res["output"])
+                    out_raw = res["output"]
+                    if isinstance(out_raw, list):
+                        text_parts = [b.get("text", "") for b in out_raw if isinstance(b, dict) and "text" in b]
+                        out_val = "\n".join(text_parts) if text_parts else str(out_raw)
+                    else:
+                        out_val = str(out_raw)
+                        
+                    bot_msg = AIMessage(content=out_val)
                     st.session_state.chat_history.append(bot_msg)
                     st.chat_message("assistant").write(bot_msg.content)
                     
@@ -127,7 +138,12 @@ if page == "Dashboard":
 
         with tab3:
             st.subheader("Generated Sales Pitch")
-            pitch_text = st.session_state.current_report.get("pitch", "")
+            pitch_raw = st.session_state.current_report.get("pitch", "")
+            if isinstance(pitch_raw, list):
+                text_parts = [block.get("text", "") for block in pitch_raw if isinstance(block, dict) and "text" in block]
+                pitch_text = "\n".join(text_parts) if text_parts else str(pitch_raw)
+            else:
+                pitch_text = str(pitch_raw)
             st.info(pitch_text)
             
             if st.button("Export to PDF", key="pdf_btn"):
@@ -162,16 +178,16 @@ elif page == "New Analysis":
         with col1:
             company_input = st.text_input("Target Company", placeholder="e.g., Tesla")
         with col2:
-            product_input = st.text_input("Your Product/Service", placeholder="e.g., AI Customer Analytics Platform")
+            product_input = st.text_area("Your Product Details (Paste full features, turnover, USPS here)", placeholder="e.g., AI Analytics Platform with $5M turnover, churn prediction, unified 360-view...")
             
         tone_input = st.selectbox("Pitch Tone", ["Professional", "Aggressive", "Visionary", "Friendly"])
         
         if st.button("Generate Intelligence Report", use_container_width=True):
             if not company_input or not product_input:
-                st.warning("Please provide both Company and Product.")
+                st.warning("Please provide both Company and Product Details.")
             else:
                 with st.spinner(f"Agent is researching {company_input}..."):
-                    prompt = f"Create a {tone_input} sales pitch for selling '{product_input}' to '{company_input}'. Research them, find 3 pain points, map our product to those, and generate growth metrics."
+                    prompt = f"Create a {tone_input} sales pitch for selling our product to '{company_input}'. \n\nHere are our complete product details, features, and capabilities: '{product_input}'. \n\nResearch the company, find 3 of their specific pain points, map our EXACT provided product features to those pain points, and generate growth metrics based on our capabilities."
                     
                     st.session_state.chat_history.append(HumanMessage(content=prompt))
                     
@@ -180,7 +196,13 @@ elif page == "New Analysis":
                         "chat_history": [] # Pass empty history for fresh analysis
                     })
                     
-                    output = res["output"]
+                    out_raw = res["output"]
+                    if isinstance(out_raw, list):
+                        text_parts = [b.get("text", "") for b in out_raw if isinstance(b, dict) and "text" in b]
+                        output = "\n".join(text_parts) if text_parts else str(out_raw)
+                    else:
+                        output = str(out_raw)
+                        
                     bot_msg = AIMessage(content=output)
                     st.session_state.chat_history.append(bot_msg)
                     
@@ -200,5 +222,12 @@ elif page == "Saved Reports":
     else:
         for i, r in enumerate(reports):
             with st.expander(f"{r.get('company')} - {r.get('product')} ({r.get('timestamp', '')[:10]})"):
+                pitch_raw = r.get('pitch', '')
+                if isinstance(pitch_raw, list):
+                    text_parts = [block.get("text", "") for block in pitch_raw if isinstance(block, dict) and "text" in block]
+                    pitch_formatted = "\n".join(text_parts) if text_parts else str(pitch_raw)
+                else:
+                    pitch_formatted = str(pitch_raw)
+                
                 st.write("**Pitch:**")
-                st.write(r.get('pitch'))
+                st.write(pitch_formatted)
